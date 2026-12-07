@@ -10,10 +10,8 @@ import { getServerSession } from "@/lib/session-server";
 
 export default async function ContractDetailPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await getServerSession();
   if (!session) {
@@ -25,8 +23,6 @@ export default async function ContractDetailPage({
   }
 
   const { id } = await params;
-  const sp = await searchParams;
-  const includeDeleted = sp.includeDeleted === "1" && session.user.role === "admin";
   const contract = await getContract(id, { includeDeleted: true });
   if (!contract) notFound();
   if (contract.deleted_at && session.user.role !== "admin") notFound();

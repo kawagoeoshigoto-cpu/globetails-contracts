@@ -42,6 +42,3 @@ next-env.d.ts
 
 # local PGlite data (persists on disk for dev; not for git)
 /data/pglite/
-
-data/
-!data/.gitkeep
