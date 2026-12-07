@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --gt-bg: #f7faf8;
+  --gt-ink: #1a2e24;
+  --gt-muted: #5b6b62;
+  --gt-border: #d5e3db;
+  --gt-green: #1f7a4d;
+  --gt-green-dark: #145c38;
+  --gt-green-soft: #e8f5ee;
+  --gt-white: #ffffff;
+  --background: var(--gt-bg);
+  --foreground: var(--gt-ink);
+}
+
+body {
+  color: var(--gt-ink);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #e8f5ee 0%, transparent 55%),
+    radial-gradient(900px 400px at 100% 0%, #f0f7f3 0%, transparent 50%),
+    var(--gt-bg);
+  font-family: "IBM Plex Sans JP", "Noto Sans JP", "Hiragino Sans", "Segoe UI", sans-serif;
+}
+
+@layer components {
+  .gt-input {
+    @apply w-full rounded-md border border-[var(--gt-border)] bg-white px-3 py-2 text-sm text-[var(--gt-ink)] outline-none transition;
+  }
+  .gt-input:focus {
+    @apply border-[var(--gt-green)] ring-2 ring-[var(--gt-green-soft)];
+  }
+  .gt-btn-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-[var(--gt-green)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--gt-green-dark)] disabled:opacity-60;
+  }
+  .gt-btn-secondary {
+    @apply inline-flex items-center justify-center rounded-md border border-[var(--gt-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--gt-ink)] transition hover:bg-[var(--gt-green-soft)] disabled:opacity-60;
+  }
+  .gt-btn-danger {
+    @apply inline-flex items-center justify-center rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60;
+  }
+  .gt-card {
+    @apply rounded-xl border border-[var(--gt-border)] bg-white/90 p-5 shadow-sm;
+  }
+}

@@ -1,0 +1,84 @@
+import { TIMEZONE } from "./constants";
+
+/** Format a Date or ISO/date string as YYYY/MM/DD in Asia/Tokyo calendar sense for dates. */
+export function formatDateJa(value: string | Date | null | undefined): string {
+  if (value == null || value === "") return "—";
+  const d = typeof value === "string" ? parseStoredDate(value) : value;
+  if (!d || Number.isNaN(d.getTime())) return "—";
+  // Business dates are stored as date (no TZ). Prefer YYYY-MM-DD slice when string.
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [y, m, day] = value.slice(0, 10).split("-");
+    return `${y}/${m}/${day}`;
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(d);
+  const y = parts.find((p) => p.type === "year")?.value;
+  const m = parts.find((p) => p.type === "month")?.value;
+  const day = parts.find((p) => p.type === "day")?.value;
+  return `${y}/${m}/${day}`;
+}
+
+/** Parse UI input YYYY/MM/DD or YYYY-MM-DD into YYYY-MM-DD for Postgres date. */
+export function parseDateInput(input: string | null | undefined): string | null {
+  if (input == null) return null;
+  const trimmed = input.trim();
+  if (trimmed === "") return null;
+  const normalized = trimmed.replace(/\//g, "-");
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
+  if (!m) throw new Error(`日付は YYYY/MM/DD 形式で入力してください: ${input}`);
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+    throw new Error(`不正な日付です: ${input}`);
+  }
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+function parseStoredDate(value: string): Date | null {
+  if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Today as YYYY-MM-DD in Asia/Tokyo. */
+export function todayTokyo(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value;
+  const m = parts.find((p) => p.type === "month")?.value;
+  const d = parts.find((p) => p.type === "day")?.value;
+  return `${y}-${m}-${d}`;
+}
+
+export function computeNoticeDeadline(
+  endOn: string | null,
+  noticePeriodDays: number | null,
+): string | null {
+  if (!endOn || noticePeriodDays == null) return null;
+  const [y, m, d] = endOn.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - noticePeriodDays);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+/** Convert YYYY-MM-DD to input value YYYY/MM/DD for forms. */
+export function toDateInputValue(value: string | null | undefined): string {
+  if (!value) return "";
+  return formatDateJa(value) === "—" ? "" : formatDateJa(value);
+}
