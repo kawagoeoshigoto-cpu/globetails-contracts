@@ -24,10 +24,17 @@ npm run dev           # http://localhost:3000
 
 | パス | 内容 |
 |---|---|
-| `/` | ダッシュボード（最小） |
-| `/contracts` | 契約一覧・検索 |
+| `/` | ダッシュボード（期限カード・対応必要一覧） |
+| `/contracts` | 契約一覧・高度検索・CSV |
 | `/contracts/new` | 新規登録 |
 | `/contracts/[id]` | 詳細 |
 | `/contracts/[id]/edit` | 編集 |
-| `/api/contracts` | CRUD API |
+| `/api/contracts` | CRUD / 検索 API |
+| `/api/contracts/export` | CSVエクスポート（UTF-8 BOM） |
 | `/api/contracts/samples/purge` | サンプル一括論理削除（admin） |
+
+### 期限アラート（Asia/Tokyo）
+- 自動更新あり → 解約通知期限を監視（無ければ期限不明。終了日で補完しない）
+- なし → 終了日
+- 不明 → 確認対象
+- 表示帯: 超過 / 7 / 30 / 60 / 90 日

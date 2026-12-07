@@ -3,6 +3,13 @@ import { TIMEZONE } from "./constants";
 /** Format a Date or ISO/date string as YYYY/MM/DD in Asia/Tokyo calendar sense for dates. */
 export function formatDateJa(value: string | Date | null | undefined): string {
   if (value == null || value === "") return "—";
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return "—";
+    const y = value.getUTCFullYear();
+    const m = String(value.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(value.getUTCDate()).padStart(2, "0");
+    return `${y}/${m}/${day}`;
+  }
   const d = typeof value === "string" ? parseStoredDate(value) : value;
   if (!d || Number.isNaN(d.getTime())) return "—";
   // Business dates are stored as date (no TZ). Prefer YYYY-MM-DD slice when string.

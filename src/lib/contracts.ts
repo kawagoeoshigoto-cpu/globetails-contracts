@@ -1,6 +1,11 @@
 import { computeNoticeDeadline, parseDateInput } from "./dates";
 import { sql, sqlOne } from "./db";
 import { logActivity, logContractChange } from "./activity";
+import {
+  evaluateDeadline,
+  matchesAlertFilter,
+  type AlertFilter,
+} from "./deadlines";
 import { validateHttpsUrl } from "./url";
 import type { AppUser, Contract, ContractInput, ContractLocation, LocationInput } from "./types";
 import type {
@@ -9,11 +14,31 @@ import type {
   ContractStatus,
 } from "./constants";
 
+export type ContractSort =
+  | "updated_desc"
+  | "updated_asc"
+  | "end_on_asc"
+  | "end_on_desc"
+  | "title_asc"
+  | "management_asc"
+  | "counterparty_asc";
+
 export type ContractListFilters = {
   q?: string;
+  title?: string;
+  counterparty_name?: string;
+  contract_type?: string;
   status?: string;
+  /** drafting|internal_review|counterparty_review|awaiting_seal */
+  status_group?: "in_progress";
   form?: string;
   auto_renew?: string;
+  owner_user_id?: string;
+  /** end_on / notice watch helpers via alert filter applied in searchContracts */
+  alert?: string;
+  end_on_from?: string;
+  end_on_to?: string;
+  sort?: ContractSort;
   includeDeleted?: boolean;
   onlyDeleted?: boolean;
   limit?: number;
@@ -266,49 +291,128 @@ async function replaceLocations(
   }
 }
 
+function orderSql(sort: ContractSort | undefined): string {
+  switch (sort) {
+    case "updated_asc":
+      return "c.updated_at asc";
+    case "end_on_asc":
+      return "c.end_on asc nulls last, c.updated_at desc";
+    case "end_on_desc":
+      return "c.end_on desc nulls last, c.updated_at desc";
+    case "title_asc":
+      return "c.title asc";
+    case "management_asc":
+      return "c.management_number asc";
+    case "counterparty_asc":
+      return "c.counterparty_name asc";
+    case "updated_desc":
+    default:
+      return "c.updated_at desc";
+  }
+}
+
 export async function listContracts(
   filters: ContractListFilters = {},
-): Promise<{ rows: Contract[]; total: number }> {
+): Promise<{
+  rows: Array<Contract & { owner_display_name: string | null }>;
+  total: number;
+}> {
   const where: string[] = [];
   const params: unknown[] = [];
   let i = 1;
 
   if (filters.onlyDeleted) {
-    where.push(`deleted_at is not null`);
+    where.push(`c.deleted_at is not null`);
   } else if (!filters.includeDeleted) {
-    where.push(`deleted_at is null`);
+    where.push(`c.deleted_at is null`);
   }
 
   if (filters.q) {
     where.push(
-      `(title ilike $${i} or counterparty_name ilike $${i} or management_number ilike $${i} or coalesce(contract_type,'') ilike $${i})`,
+      `(c.title ilike $${i} or c.counterparty_name ilike $${i} or c.management_number ilike $${i} or coalesce(c.contract_type,'') ilike $${i})`,
     );
     params.push(`%${filters.q}%`);
     i++;
   }
+  if (filters.title) {
+    where.push(`c.title ilike $${i++}`);
+    params.push(`%${filters.title}%`);
+  }
+  if (filters.counterparty_name) {
+    where.push(`c.counterparty_name ilike $${i++}`);
+    params.push(`%${filters.counterparty_name}%`);
+  }
+  if (filters.contract_type) {
+    where.push(`coalesce(c.contract_type,'') ilike $${i++}`);
+    params.push(`%${filters.contract_type}%`);
+  }
   if (filters.status) {
-    where.push(`status = $${i++}`);
+    where.push(`c.status = $${i++}`);
     params.push(filters.status);
   }
+  if (filters.status_group === "in_progress") {
+    where.push(
+      `c.status in ('drafting','internal_review','counterparty_review','awaiting_seal')`,
+    );
+  }
   if (filters.form) {
-    where.push(`form = $${i++}`);
+    where.push(`c.form = $${i++}`);
     params.push(filters.form);
   }
   if (filters.auto_renew) {
-    where.push(`auto_renew = $${i++}`);
+    where.push(`c.auto_renew = $${i++}`);
     params.push(filters.auto_renew);
+  }
+  if (filters.owner_user_id) {
+    where.push(`c.owner_user_id = $${i++}`);
+    params.push(filters.owner_user_id);
+  }
+  if (filters.end_on_from) {
+    where.push(`c.end_on >= $${i++}`);
+    params.push(filters.end_on_from);
+  }
+  if (filters.end_on_to) {
+    where.push(`c.end_on <= $${i++}`);
+    params.push(filters.end_on_to);
   }
 
   const whereSql = where.length ? `where ${where.join(" and ")}` : "";
+  const order = orderSql(filters.sort);
+
+  // Alert filters need in-memory evaluation; fetch a wider set then slice.
+  if (filters.alert) {
+    const all = await sql<Contract & { owner_display_name: string | null }>(
+      `select c.*, u.display_name as owner_display_name
+       from contracts c
+       left join users u on u.id = c.owner_user_id
+       ${whereSql}
+       order by ${order}`,
+      params,
+    );
+    const alert = filters.alert as AlertFilter;
+    const filtered = all.filter((row) =>
+      matchesAlertFilter(evaluateDeadline(row), alert),
+    );
+    const limit = Math.min(filters.limit ?? 50, 200);
+    const offset = filters.offset ?? 0;
+    return {
+      rows: filtered.slice(offset, offset + limit),
+      total: filtered.length,
+    };
+  }
+
   const countRow = await sqlOne<{ c: string }>(
-    `select count(*)::text as c from contracts ${whereSql}`,
+    `select count(*)::text as c from contracts c ${whereSql}`,
     params,
   );
   const limit = Math.min(filters.limit ?? 50, 100);
   const offset = filters.offset ?? 0;
-  const rows = await sql<Contract>(
-    `select * from contracts ${whereSql}
-     order by updated_at desc
+  const rows = await sql<Contract & { owner_display_name: string | null }>(
+    `select c.*, u.display_name as owner_display_name
+     from contracts c
+     left join users u on u.id = c.owner_user_id
+     ${whereSql}
+     order by ${order}
      limit $${i++} offset $${i++}`,
     [...params, limit, offset],
   );

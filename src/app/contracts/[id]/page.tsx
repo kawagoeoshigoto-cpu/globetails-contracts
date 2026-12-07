@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AlertBadge } from "@/components/AlertBadge";
 import { AppShell } from "@/components/AppShell";
 import { RestoreButton, SoftDeleteButton } from "@/components/ContractActions";
 import { StatusBadge } from "@/components/StatusBadge";
 import { autoRenewLabel, formLabel } from "@/lib/constants";
 import { getContract } from "@/lib/contracts";
+import { evaluateDeadline } from "@/lib/deadlines";
 import { formatDateJa } from "@/lib/dates";
 import { getServerSession } from "@/lib/session-server";
 
@@ -26,6 +28,7 @@ export default async function ContractDetailPage({
   const contract = await getContract(id, { includeDeleted: true });
   if (!contract) notFound();
   if (contract.deleted_at && session.user.role !== "admin") notFound();
+  const deadline = evaluateDeadline(contract);
 
   return (
     <AppShell user={session.user} simulated={session.viewer.simulated}>
@@ -36,6 +39,7 @@ export default async function ContractDetailPage({
             <h1 className="mt-1 text-2xl font-semibold">{contract.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <StatusBadge status={contract.status} />
+              <AlertBadge info={deadline} />
               {contract.deleted_at && (
                 <span className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700">
                   削除済み
