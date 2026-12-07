@@ -537,17 +537,39 @@ export async function updateContract(
       actor.id,
     ],
   );
+  const locationsBefore = before.locations;
   await replaceLocations(id, input.locations);
   const after = await getContract(id);
-  const changeType =
-    before.status !== after?.status ? "status_changed" : "updated";
+  const locationsAfter = after?.locations ?? [];
+  const locationsChanged =
+    JSON.stringify(
+      locationsBefore.map((l) => ({
+        kind: l.location_kind,
+        url: l.storage_url,
+        place: l.storage_place,
+      })),
+    ) !==
+    JSON.stringify(
+      locationsAfter.map((l) => ({
+        kind: l.location_kind,
+        url: l.storage_url,
+        place: l.storage_place,
+      })),
+    );
+
+  let changeType: string = "updated";
+  let summary = `契約「${after?.title}」を更新しました`;
+  if (before.status !== after?.status) {
+    changeType = "status_changed";
+    summary = `ステータスを変更しました（${before.status} → ${after?.status}）`;
+  } else if (locationsChanged) {
+    changeType = "location_changed";
+    summary = `保管場所を更新しました`;
+  }
   await logContractChange({
     contractId: id,
     changeType,
-    summary:
-      changeType === "status_changed"
-        ? `ステータスを変更しました`
-        : `契約「${after?.title}」を更新しました`,
+    summary,
     changedBy: actor.id,
     before,
     after,
@@ -558,6 +580,7 @@ export async function updateContract(
     action: "contract.update",
     entityType: "contract",
     entityId: id,
+    meta: { changeType },
   });
   return after;
 }

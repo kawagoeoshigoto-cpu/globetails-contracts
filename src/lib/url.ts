@@ -17,3 +17,15 @@ export function validateHttpsUrl(raw: string | null | undefined): string | null 
   }
   return parsed.href;
 }
+
+/** Host label for phishing-resistant display next to external links. */
+export function httpsHostname(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return null;
+    return u.hostname;
+  } catch {
+    return null;
+  }
+}

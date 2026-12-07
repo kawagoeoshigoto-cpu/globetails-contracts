@@ -55,7 +55,8 @@ export async function PUT(request: Request, ctx: Ctx) {
 export async function DELETE(request: Request, ctx: Ctx) {
   const session = await requireSession(request);
   if (session instanceof Response) return session;
-  const roleOk = requireRole(session, ["admin", "manager"]);
+  // 仕様: 論理削除・復元は管理者のみ（manager は削除復元不可）
+  const roleOk = requireRole(session, ["admin"]);
   if (roleOk !== true) return roleOk;
   const { id } = await ctx.params;
   const ok = await softDeleteContract(id, session.user);

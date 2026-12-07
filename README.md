@@ -1,6 +1,6 @@
 # GLOBETAILS CONTRACT MANAGER
 
-株式会社グローブテイルズ向け 社内契約管理 Web アプリ（フェーズ1基盤）。
+株式会社グローブテイルズ向け 社内契約管理 Web アプリ。
 
 ## 起動（ローカル / PGlite）
 
@@ -20,6 +20,15 @@ npm run dev           # http://localhost:3000
 - `npm run build` がマイグレーションを適用
 - private / team 公開想定（ファイルアップロード機能なし）
 
+## 権限
+
+| 操作 | 管理者 (admin) | 一般管理担当者 (manager) |
+|---|---|---|
+| 契約の閲覧・登録・編集・保管場所 | ○ | ○ |
+| 契約の論理削除・復元 | ○ | × |
+| 利用者管理 | ○ | × |
+| 操作履歴の閲覧 | ○ | ○ |
+
 ## 主なパス
 
 | パス | 内容 |
@@ -27,14 +36,39 @@ npm run dev           # http://localhost:3000
 | `/` | ダッシュボード（期限カード・対応必要一覧） |
 | `/contracts` | 契約一覧・高度検索・CSV |
 | `/contracts/new` | 新規登録 |
-| `/contracts/[id]` | 詳細 |
+| `/contracts/[id]` | 詳細（保管場所・変更履歴） |
 | `/contracts/[id]/edit` | 編集 |
-| `/api/contracts` | CRUD / 検索 API |
+| `/activity` | 操作履歴 |
+| `/users` | 利用者管理（admin） |
 | `/api/contracts/export` | CSVエクスポート（UTF-8 BOM） |
-| `/api/contracts/samples/purge` | サンプル一括論理削除（admin） |
 
 ### 期限アラート（Asia/Tokyo）
 - 自動更新あり → 解約通知期限を監視（無ければ期限不明。終了日で補完しない）
 - なし → 終了日
 - 不明 → 確認対象
 - 表示帯: 超過 / 7 / 30 / 60 / 90 日
+
+## バックアップ
+
+アプリのデータは Postgres（本番）または PGlite ファイル（ローカル）に保存されます。定期バックアップは Cursor Apps / プラットフォーム側の Postgres バックアップを想定します。
+
+### 本番（Postgres）
+- publish-app が付与する Postgres を利用。オペレーターはプラットフォームのバックアップ機能を利用してください。
+- 手動ダンプ例（接続文字列は環境にのみ存在。リポジトリやログに書かない）:
+
+```bash
+pg_dump "$DATABASE_URL" --format=custom --file="globetails-$(date +%Y%m%d).dump"
+# 復元例
+pg_restore --clean --if-exists -d "$DATABASE_URL" globetails-YYYYMMDD.dump
+```
+
+### ローカル（PGlite）
+- データディレクトリ: `data/pglite/`（git 管理外）
+- バックアップ: ディレクトリを丸ごとコピー
+
+```bash
+cp -a data/pglite "backup/pglite-$(date +%Y%m%d)"
+```
+
+- 復元: 停止後にコピーを `data/pglite` へ戻す
+- 再シードで初期化: `npm run db:reset-local`（既存ローカルデータ削除）

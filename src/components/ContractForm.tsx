@@ -343,11 +343,30 @@ export function ContractForm({
                   <select
                     className="gt-input w-auto py-1 text-sm"
                     value={loc.location_kind}
-                    onChange={(e) =>
-                      updateLoc(loc.key, {
-                        location_kind: e.target.value as "electronic" | "paper",
-                      })
-                    }
+                    onChange={(e) => {
+                      const next = e.target.value as "electronic" | "paper";
+                      // 形態切替時は他形態の入力をクリア（混在・推測補完を避ける）
+                      if (next === "electronic") {
+                        updateLoc(loc.key, {
+                          location_kind: next,
+                          storage_place: "",
+                          cabinet_number: "",
+                          shelf_number: "",
+                          file_number: "",
+                          original_or_copy: "",
+                        });
+                      } else {
+                        updateLoc(loc.key, {
+                          location_kind: next,
+                          storage_type: "",
+                          storage_url: "",
+                          folder_name: "",
+                          file_name: "",
+                          e_contract_service_name: "",
+                          service_management_number: "",
+                        });
+                      }
+                    }}
                   >
                     <option value="electronic">電子</option>
                     <option value="paper">紙</option>
@@ -386,7 +405,14 @@ export function ContractForm({
                       value={loc.storage_url}
                       onChange={(e) => updateLoc(loc.key, { storage_url: e.target.value })}
                       placeholder="https://..."
+                      inputMode="url"
                     />
+                    {loc.storage_url.trim() &&
+                      !loc.storage_url.trim().toLowerCase().startsWith("https://") && (
+                        <span className="mt-1 block text-[11px] text-red-700">
+                          https:// で始まるURLのみ保存できます（サーバー側でも再検証します）
+                        </span>
+                      )}
                   </Field>
                   <Field label="フォルダ名">
                     <input

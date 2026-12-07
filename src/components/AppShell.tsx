@@ -29,6 +29,8 @@ export function AppShell({
               <NavLink href="/">ダッシュボード</NavLink>
               <NavLink href="/contracts">契約一覧</NavLink>
               <NavLink href="/contracts/new">新規登録</NavLink>
+              <NavLink href="/activity">操作履歴</NavLink>
+              {user?.role === "admin" && <NavLink href="/users">利用者管理</NavLink>}
             </nav>
           </div>
           <div className="text-right text-xs text-[var(--gt-muted)]">
