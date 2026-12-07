@@ -54,7 +54,7 @@ async function main() {
   }
 
   const existingSamples = await db.query<{ c: string }>(
-    `select count(*)::text as c from contracts where is_sample = true`,
+    `select count(*)::text as c from contracts where is_sample = true and deleted_at is null`,
   );
   if (Number(existingSamples.rows[0]?.c ?? 0) >= 10) {
     console.log("samples already present, skip insert");

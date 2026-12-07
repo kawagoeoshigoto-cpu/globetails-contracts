@@ -14,11 +14,16 @@ npm run dev           # http://localhost:3000
 - 認証は Cursor identity。ローカルでは `cursor/identity.dev.js` のシミュレート視聴者
 - 初回アクセス時、未登録ユーザーがいなければ最初のユーザーが admin になる
 
+### サンプルデータの削除
+- ダッシュボードの「サンプル一括削除」（admin）または `POST /api/contracts/samples/purge`
+- 論理削除のみ。再投入は `npm run seed`（未削除のサンプルが10件未満のとき）
+
 ## 本番（publish-app）
 
 - `cursor-app.json` で Postgres を宣言
 - `npm run build` がマイグレーションを適用
-- private / team 公開想定（ファイルアップロード機能なし）
+- **公開範囲は private 推奨**（必要なら team）。ファイルアップロード機能なし
+- 運用: 利用者は `/users` で事前登録（メール紐付け）または初回ブートストラップ admin から招待相当の登録を行う
 
 ## 権限
 

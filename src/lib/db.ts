@@ -6,24 +6,28 @@ import pg from "pg";
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const localDataDir = path.join(process.cwd(), "data", "pglite");
 
-let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
-let migratedLocal = false;
+type DbGlobal = {
+  __gtPool?: pg.Pool;
+  __gtPglite?: Promise<PGlite>;
+  __gtPgliteMigrated?: boolean;
+};
+
+const g = globalThis as typeof globalThis & DbGlobal;
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await pool.query(text, params)).rows as T[];
+    g.__gtPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    return (await g.__gtPool.query(text, params)).rows as T[];
   }
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
-    migratedLocal = false;
+  g.__gtPglite ??= startLocal().catch((error: unknown) => {
+    g.__gtPglite = undefined;
+    g.__gtPgliteMigrated = false;
     throw error;
   });
-  const db = await local;
+  const db = await g.__gtPglite;
   return (await db.query<T>(text, params)).rows;
 }
 
@@ -39,9 +43,9 @@ async function startLocal(): Promise<PGlite> {
   await mkdir(localDataDir, { recursive: true });
   const db = new PGlite(localDataDir);
   await db.waitReady;
-  if (!migratedLocal) {
+  if (!g.__gtPgliteMigrated) {
     await applyLocalMigrations(db);
-    migratedLocal = true;
+    g.__gtPgliteMigrated = true;
   }
   return db;
 }
