@@ -8,6 +8,7 @@ import {
   CONTRACT_STATUSES,
   ORIGINAL_OR_COPY,
 } from "@/lib/constants";
+import { JapaneseDateFields } from "@/components/JapaneseDateFields";
 import type { ContractWithLocations } from "@/lib/contracts";
 import { toDateInputValue } from "@/lib/dates";
 
@@ -246,30 +247,15 @@ export function ContractForm({
           日付・更新
         </h2>
         <p className="text-xs text-[var(--gt-muted)]">{periodHint}</p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-3">
           <Field label="締結日">
-            <input
-              className="gt-input"
-              value={signedOn}
-              onChange={(e) => setSignedOn(e.target.value)}
-              placeholder="YYYY/MM/DD"
-            />
+            <JapaneseDateFields id="signed-on" value={signedOn} onChange={setSignedOn} />
           </Field>
           <Field label="開始日">
-            <input
-              className="gt-input"
-              value={startOn}
-              onChange={(e) => setStartOn(e.target.value)}
-              placeholder="YYYY/MM/DD"
-            />
+            <JapaneseDateFields id="start-on" value={startOn} onChange={setStartOn} />
           </Field>
           <Field label="終了日">
-            <input
-              className="gt-input"
-              value={endOn}
-              onChange={(e) => setEndOn(e.target.value)}
-              placeholder="YYYY/MM/DD"
-            />
+            <JapaneseDateFields id="end-on" value={endOn} onChange={setEndOn} />
           </Field>
           <Field label="自動更新 *">
             <select

@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { JapaneseDateFields } from "@/components/JapaneseDateFields";
 import {
   AUTO_RENEW_OPTIONS,
   CONTRACT_FORMS,
@@ -205,20 +206,15 @@ export function ContractSearch({ users }: { users: UserOpt[] }) {
           </select>
         </Field>
         <Field label="終了日（開始）">
-          <input
-            className="gt-input"
+          <JapaneseDateFields
+            id="end-on-from"
             value={endFrom}
-            onChange={(e) => setEndFrom(e.target.value)}
-            placeholder="YYYY/MM/DD"
+            onChange={setEndFrom}
+            compact
           />
         </Field>
         <Field label="終了日（終了）">
-          <input
-            className="gt-input"
-            value={endTo}
-            onChange={(e) => setEndTo(e.target.value)}
-            placeholder="YYYY/MM/DD"
-          />
+          <JapaneseDateFields id="end-on-to" value={endTo} onChange={setEndTo} compact />
         </Field>
         <Field label="並べ替え">
           <select className="gt-input" value={sort} onChange={(e) => setSort(e.target.value)}>
