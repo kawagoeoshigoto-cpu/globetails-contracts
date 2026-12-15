@@ -1,4 +1,5 @@
 import { TIMEZONE } from "./constants";
+import { parseWarekiDateString } from "./wareki";
 
 /** Format a Date or ISO/date string as YYYY/MM/DD in Asia/Tokyo calendar sense for dates. */
 export function formatDateJa(value: string | Date | null | undefined): string {
@@ -29,22 +30,40 @@ export function formatDateJa(value: string | Date | null | undefined): string {
   return `${y}/${m}/${day}`;
 }
 
-/** Parse UI input YYYY/MM/DD or YYYY-MM-DD into YYYY-MM-DD for Postgres date. */
+/**
+ * Parse UI date input into YYYY-MM-DD for Postgres date.
+ * Accepts YYYY/MM/DD, YYYY-MM-DD, and practical 和暦 strings
+ * (e.g. 令和6年4月1日, R6.4.1).
+ */
 export function parseDateInput(input: string | null | undefined): string | null {
   if (input == null) return null;
   const trimmed = input.trim();
   if (trimmed === "") return null;
+
   const normalized = trimmed.replace(/\//g, "-");
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
-  if (!m) throw new Error(`日付は YYYY/MM/DD 形式で入力してください: ${input}`);
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(normalized);
+  if (m) {
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+      throw new Error(`不正な日付です: ${input}`);
+    }
+    return `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  try {
+    const wareki = parseWarekiDateString(trimmed);
+    if (wareki) return wareki;
+  } catch (e) {
+    if (e instanceof Error) throw e;
     throw new Error(`不正な日付です: ${input}`);
   }
-  return `${m[1]}-${m[2]}-${m[3]}`;
+
+  throw new Error(
+    `日付は YYYY/MM/DD または和暦（例: 令和6年4月1日 / R6.4.1）で入力してください: ${input}`,
+  );
 }
 
 function parseStoredDate(value: string): Date | null {
